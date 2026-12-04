@@ -500,7 +500,51 @@
   </div>
 </div>
 
+<!-- ===== PROFİL PANELİ (sol üst) ===== -->
+  <div id="profilePanel" class="modal-overlay" style="display:none; z-index:60;">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Profil</h2>
+        <button class="x-btn" data-close="profilePanel" aria-label="Kapat">✕</button>
+      </div>
+      <div class="profile-head">
+        <span class="av"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span>
+        <div style="min-width:0; flex:1;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+            <div id="ppName" class="pn">Pilot</div>
+            <span id="ppBadge" style="font-size:10px; font-weight:700; color:var(--ui-accent); background:var(--ui-step); padding:2px 7px; border-radius:999px; border:1px solid var(--ui-line);">Doğrulanmış</span>
+          </div>
+          <div id="uiPilotSub" class="ps">Google hesabı bağlı değil</div>
+        </div>
+      </div>
 
+      <div class="sec-label">Hesap Yönetimi</div>
+      <button id="btnEditName" class="list-item"><span>Kullanıcı adını değiştir</span><span class="chev">›</span></button>
+
+      <!-- Güvenli Kullanıcı Adı Değiştirme Kutusu (Sadece oturum açıkken) -->
+      <div id="renameBox" style="display:none; background:var(--ui-panel-2); border:1px solid var(--ui-line); border-radius:12px; padding:12px; margin-bottom:8px;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="inpRenameEmail">Güvenlik: Kayıtlı e-posta adresinizi doğrulayın</label>
+          <input id="inpRenameEmail" class="form-input" type="email" placeholder="Kayıtlı e-posta adresiniz">
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="inpNewUsername">Yeni kullanıcı adı</label>
+          <input id="inpNewUsername" class="form-input" type="text" maxlength="16" placeholder="Yeni kullanıcı adınız">
+        </div>
+        <div id="renameStatus" class="auth-status" style="color:var(--ui-muted);"></div>
+        <div style="display:flex; gap:8px;">
+          <button id="btnConfirmRename" type="button" class="btn-action" style="padding:10px;">GÜNCELLE</button>
+          <button id="btnCancelRename" type="button" class="btn-ghost" style="margin-top:0; padding:10px;">İptal</button>
+        </div>
+      </div>
+
+      <button id="btnLinkGoogle" class="list-item" style="color:#c4796c;"><span id="btnLinkGoogleTxt">Çıkış yap / Başka hesaba geç</span><span class="chev">›</span></button>
+
+      <div class="sec-label">Bilgi</div>
+      <button class="list-item" data-legal="privacy"><span>Gizlilik Politikası</span><span class="chev">›</span></button>
+      <button class="list-item" data-legal="rules"><span>Topluluk Kuralları</span><span class="chev">›</span></button>
+    </div>
+  </div>
 
 <!-- ===== AYARLAR PANELİ (sağ üst) ===== -->
 <div id="settingsPanel" class="modal-overlay" style="display:none; z-index:60;">
@@ -1048,6 +1092,465 @@ function isValidEmailFormat(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
 }
 
+function isBannedUsername(name) {
+  const s = normalizeUsernameKey(name).replace(/_/g, '');
+  const banned = ['amk','aq','sik','sokuk','orospu','oc','pic','yarrak','yarak','got','tasak','tassak','amcik','amkayiran','kaltak','kahpe','ibne','gavat','pezevenk','fuck','shit','bitch','dick','pussy'];
+  return banned.some(w => w.length >= 3 ? s.includes(w) : s === w);
+}
+
+// Buluttan bir UID'nin kayıtlı kullanıcı adını ve bu oyundaki skorunu getirir
+async function fetchUserBoundProfile(uid) {
+  let boundUsername = '';
+  let gameScore = 0;
+  let gameLevel = 1;
+  try {
+    const uRes = await fetch(`${FB_DB_URL}/users/${encodeURIComponent(uid)}.json`);
+    if (uRes.ok) {
+      const uData = await uRes.json();
+      if (uData && uData.username) boundUsername = uData.username;
+    }
+  } catch (e) {}
+  try {
+    const sRes = await fetch(`${FB_DB_URL}/${SCORES_NODE}/${encodeURIComponent(uid)}.json`);
+    if (sRes.ok) {
+      const sData = await sRes.json();
+      if (sData) {
+        if (!boundUsername && sData.username) boundUsername = sData.username;
+        gameScore = Number(sData.score) || 0;
+        gameLevel = Number(sData.level) || 1;
+      }
+    }
+  } catch (e) {}
+  return { boundUsername, boundKey: normalizeUsernameKey(boundUsername), gameScore, gameLevel };
+}
+
+// 1. GİRİŞ YAP (Sadece mevcut ve e-posta <-> kullanıcı adı eşleşmesi doğru olan hesaba girer, asla kullanıcı adı değiştirmez)
+async function loginExistingAccount(email, enteredUsername) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const enteredKey = normalizeUsernameKey(enteredUsername);
+  const authEmail = deriveAuthEmail(cleanEmail);
+  const pwd = deriveAccountSecret(cleanEmail);
+
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: authEmail, password: pwd, returnSecureToken: true })
+  });
+
+  if (!res.ok) {
+    throw new Error('Bu e-posta adresiyle kayıtlı bir hesap bulunamadı! Yeni hesap için "Kayıt Ol" sekmesini kullanın.');
+  }
+
+  const data = await res.json();
+  const uid = data.localId;
+  const bound = await fetchUserBoundProfile(uid);
+
+  if (!bound.boundUsername) {
+    throw new Error('Bu e-posta adresiyle tamamlanmış bir profil bulunamadı! "Kayıt Ol" sekmesinden kayıt olun.');
+  }
+
+  // KRİTİK GÜVENLİK KONTROLÜ: Girilen kullanıcı adı bu e-posta hesabının kayıtlı kullanıcı adıyla birebir aynı mı?
+  if (bound.boundKey !== enteredKey) {
+    throw new Error('Hatalı giriş! Girdiğiniz kullanıcı adı bu e-posta hesabıyla eşleşmiyor.');
+  }
+
+  // Oturumu aç ve yalnızca bu hesabın kendi rekorunu yükle
+  playerProfile.uid = uid;
+  playerProfile.idToken = data.idToken;
+  playerProfile.refreshToken = data.refreshToken;
+  playerProfile.email = cleanEmail;
+  playerProfile.username = bound.boundUsername;
+  playerProfile.usernameKey = bound.boundKey;
+  playerProfile.maxLevel = bound.gameLevel || 1;
+  best = bound.gameScore || 0;
+  try { localStorage.setItem('yorunge_best', best); } catch (e) {}
+  refreshRecordUI();
+  saveProfileLocal();
+  return playerProfile;
+}
+
+// 2. KAYIT OL (Sadece yeni e-posta ve boşta olan kullanıcı adı ile yeni hesap açar, mevcut hesabı asla ezmez)
+async function registerNewAccount(email, newUsername) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const unameVal = String(newUsername || '').trim();
+  const uKey = normalizeUsernameKey(unameVal);
+  const authEmail = deriveAuthEmail(cleanEmail);
+  const pwd = deriveAccountSecret(cleanEmail);
+
+  // A) Kullanıcı adı başkası tarafından alınmış mı kontrol et
+  const checkRes = await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(uKey)}.json`);
+  const checkData = checkRes.ok ? await checkRes.json() : null;
+  if (checkData && checkData.uid) {
+    throw new Error(`"${unameVal}" kullanıcı adı başka bir oyuncu tarafından kullanılıyor! Başka bir ad seçin.`);
+  }
+
+  // B) Bu e-posta adresi zaten kayıtlı mı kontrol et
+  let res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: authEmail, password: pwd, returnSecureToken: true })
+  });
+
+  if (res.ok) {
+    const existingAuth = await res.json();
+    const bound = await fetchUserBoundProfile(existingAuth.localId);
+    if (bound.boundUsername) {
+      throw new Error('Bu e-posta adresi zaten kayıtlı! Lütfen "Giriş Yap" sekmesinden kendi kullanıcı adınızla giriş yapın.');
+    }
+  } else {
+    res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FB_API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: authEmail, password: pwd, returnSecureToken: true })
+    });
+    if (!res.ok) {
+      throw new Error('Hesap oluşturulamadı. Lütfen e-posta adresinizi kontrol edin.');
+    }
+  }
+
+  const data = await res.json();
+  const uid = data.localId;
+  const token = data.idToken;
+
+  // Kullanıcı adını rezerve et
+  const claimRes = await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(uKey)}.json?auth=${encodeURIComponent(token)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uid, updatedAt: Date.now() })
+  });
+  if (!claimRes.ok) {
+    throw new Error('Bu kullanıcı adı şu an kullanılamıyor, başka bir ad deneyin.');
+  }
+
+  // /users/{uid} altına e-posta <-> kullanıcı adı bağını kilitle
+  await fetch(`${FB_DB_URL}/users/${encodeURIComponent(uid)}.json?auth=${encodeURIComponent(token)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: unameVal, usernameKey: uKey, updatedAt: Date.now() })
+  });
+
+  // Yeni hesap olduğu için önceki hesabın cihazdaki rekorunu sıfırla
+  playerProfile.uid = uid;
+  playerProfile.idToken = token;
+  playerProfile.refreshToken = data.refreshToken;
+  playerProfile.email = cleanEmail;
+  playerProfile.username = unameVal;
+  playerProfile.usernameKey = uKey;
+  playerProfile.maxLevel = 1;
+  best = 0;
+  try { localStorage.setItem('yorunge_best', 0); } catch (e) {}
+  refreshRecordUI();
+  saveProfileLocal();
+  return playerProfile;
+}
+
+function updateProfileBarUI() {
+  const ppName = document.getElementById('ppName');
+  const ppBadge = document.getElementById('ppBadge');
+  if (playerProfile.username) {
+    uiPilotName.textContent = playerProfile.username;
+    ppName.textContent = playerProfile.username;
+    if (ppBadge) ppBadge.textContent = '🔒 Doğrulanmış';
+  } else {
+    uiPilotName.textContent = 'Giriş yap';
+    ppName.textContent = 'Giriş yapılmadı';
+    if (ppBadge) ppBadge.textContent = 'Misafir';
+  }
+  if (playerProfile.email) {
+    uiPilotSub.textContent = playerProfile.email;
+  } else {
+    uiPilotSub.textContent = 'Google / E-posta bağlı değil';
+  }
+}
+
+function setConnectedEmailUI(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  inpEmail.value = clean;
+  if (clean) {
+    connectedAcctEmail.textContent = `${clean}`;
+    connectedAcctBox.style.display = 'flex';
+    manualEmailBox.style.display = 'none';
+    btnPickGoogle.style.display = 'none';
+  } else {
+    connectedAcctBox.style.display = 'none';
+    manualEmailBox.style.display = 'block';
+    btnPickGoogle.style.display = 'flex';
+  }
+}
+
+// Android Native Google / Play Store Hesap Seçici Köprüsü
+window.onNativeGoogleAccount = async function(email) {
+  btnPickGoogleTxt.textContent = 'Google hesabı seç';
+  if (!email) return;
+  setConnectedEmailUI(email);
+  authStatus.style.color = 'var(--ui-accent)';
+  authStatus.textContent = authMode === 'login'
+    ? 'Google hesabı seçildi. Şimdi bu hesaba kayıtlı kullanıcı adınızı girip Giriş Yap\'a basın.'
+    : 'Google hesabı seçildi. Şimdi yeni kullanıcı adınızı belirleyip Hesap Oluştur\'a basın.';
+};
+
+window.onNativeGoogleAccountCancel = function() {
+  btnPickGoogleTxt.textContent = 'Google hesabı seç';
+  authStatus.style.color = 'var(--ui-muted)';
+  authStatus.textContent = 'E-posta adresinizi aşağıya yazarak da devam edebilirsiniz.';
+};
+
+btnPickGoogle.addEventListener('click', () => {
+  if (window.AndroidGoogleAuth && typeof window.AndroidGoogleAuth.pickGoogleAccount === 'function') {
+    btnPickGoogleTxt.textContent = 'Hesap seçiliyor...';
+    window.AndroidGoogleAuth.pickGoogleAccount();
+  } else {
+    inpEmail.focus();
+    authStatus.style.color = 'var(--ui-muted)';
+    authStatus.textContent = 'E-posta adresinizi ve kullanıcı adınızı aşağıya girin.';
+  }
+});
+
+btnChangeAcct.addEventListener('click', () => {
+  setConnectedEmailUI('');
+  inpUsername.value = '';
+  if (window.AndroidGoogleAuth && typeof window.AndroidGoogleAuth.pickGoogleAccount === 'function') {
+    window.AndroidGoogleAuth.pickGoogleAccount();
+  } else {
+    inpEmail.focus();
+  }
+});
+
+function openProfileModal(isMandatory = false, defaultMode = 'login') {
+  setAuthMode(defaultMode);
+  inpUsername.value = '';
+  setConnectedEmailUI('');
+  btnCloseProfile.style.display = (!isMandatory && playerProfile.username) ? 'grid' : 'none';
+  profileModal.style.display = 'flex';
+}
+
+// Sol üst profil butonu -> Giriş yapılmamışsa doğrudan Giriş ekranı, giriş yapılmışsa Profil paneli
+
+document.getElementById('btnOpenProfile').addEventListener('click', () => {
+  if (!playerProfile.uid || !playerProfile.username) {
+    openProfileModal(false, 'login');
+    return;
+  }
+  updateProfileBarUI();
+  renameBox.style.display = 'none';
+  profilePanel.style.display = 'flex';
+});
+
+// Güvenli Kullanıcı Adı Değiştirme (Yalnızca oturum açıkken, kayıtlı e-posta doğrulamasıyla)
+document.getElementById('btnEditName').addEventListener('click', () => {
+  const isVisible = renameBox.style.display === 'block';
+  renameBox.style.display = isVisible ? 'none' : 'block';
+  inpRenameEmail.value = '';
+  inpNewUsername.value = playerProfile.username || '';
+  renameStatus.textContent = '';
+  if (!isVisible) setTimeout(() => inpRenameEmail.focus(), 50);
+});
+document.getElementById('btnCancelRename').addEventListener('click', () => {
+  renameBox.style.display = 'none';
+});
+document.getElementById('btnConfirmRename').addEventListener('click', async () => {
+  const verifyEmail = inpRenameEmail.value.trim().toLowerCase();
+  const newUname = inpNewUsername.value.trim();
+  const newUKey = normalizeUsernameKey(newUname);
+
+  if (!verifyEmail || verifyEmail !== (playerProfile.email || '').toLowerCase()) {
+    renameStatus.style.color = '#c4796c';
+    renameStatus.textContent = 'Güvenlik doğrulaması başarısız: Kayıtlı e-posta adresinizi doğru girin!';
+    return;
+  }
+  if (newUname.length < 2 || newUname.length > 16 || newUKey.length < 2) {
+    renameStatus.style.color = '#c4796c';
+    renameStatus.textContent = 'Yeni kullanıcı adı 2 ile 16 karakter arasında olmalıdır!';
+    return;
+  }
+  if (isBannedUsername(newUname)) {
+    renameStatus.style.color = '#c4796c';
+    renameStatus.textContent = 'Bu kullanıcı adı topluluk kurallarına uygun değil!';
+    return;
+  }
+  if (newUKey === playerProfile.usernameKey && newUname === playerProfile.username) {
+    renameBox.style.display = 'none';
+    return;
+  }
+
+  const btnConfirm = document.getElementById('btnConfirmRename');
+  btnConfirm.disabled = true;
+  renameStatus.style.color = 'var(--ui-muted)';
+  renameStatus.textContent = 'Kontrol ediliyor...';
+
+  try {
+    const token = await ensureValidToken();
+    const checkRes = await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(newUKey)}.json`);
+    const checkData = checkRes.ok ? await checkRes.json() : null;
+    if (checkData && checkData.uid && checkData.uid !== playerProfile.uid) {
+      renameStatus.style.color = '#c4796c';
+      renameStatus.textContent = `"${newUname}" başka bir oyuncu tarafından kullanılıyor!`;
+      btnConfirm.disabled = false;
+      return;
+    }
+
+    const oldUKey = playerProfile.usernameKey;
+    const claimRes = await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(newUKey)}.json?auth=${encodeURIComponent(token)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid: playerProfile.uid, updatedAt: Date.now() })
+    });
+    if (!claimRes.ok) throw new Error('Kullanıcı adı güncellenemedi.');
+
+    if (oldUKey && oldUKey !== newUKey) {
+      try {
+        await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(oldUKey)}.json?auth=${encodeURIComponent(token)}`, { method: 'DELETE' });
+      } catch (e) {}
+    }
+
+    await fetch(`${FB_DB_URL}/users/${encodeURIComponent(playerProfile.uid)}.json?auth=${encodeURIComponent(token)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: newUname, usernameKey: newUKey, updatedAt: Date.now() })
+    });
+
+    // Tüm oyunların skor tablolarında da yeni kullanıcı adını güncelle
+    for (const node of ['scores', 'scores_ayna', 'scores_halka', 'scores_yorunge']) {
+      try {
+        const sRes = await fetch(`${FB_DB_URL}/${node}/${encodeURIComponent(playerProfile.uid)}.json`);
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          if (sData && typeof sData.score === 'number') {
+            await fetch(`${FB_DB_URL}/${node}/${encodeURIComponent(playerProfile.uid)}.json?auth=${encodeURIComponent(token)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username: newUname, score: sData.score, level: sData.level || 1, updatedAt: Date.now() })
+            });
+          }
+        }
+      } catch (e) {}
+    }
+
+    playerProfile.username = newUname;
+    playerProfile.usernameKey = newUKey;
+    saveProfileLocal();
+    updateProfileBarUI();
+    await syncScoreToCloud(best, 1);
+    await fetchLeaderboard(false);
+
+    renameStatus.style.color = 'var(--ui-accent)';
+    renameStatus.textContent = 'Kullanıcı adınız güncellendi!';
+    setTimeout(() => { renameBox.style.display = 'none'; }, 700);
+  } catch (err) {
+    renameStatus.style.color = '#c4796c';
+    renameStatus.textContent = err.message || 'Güncelleme hatası.';
+  } finally {
+    btnConfirm.disabled = false;
+  }
+});
+
+// Çıkış Yap / Başka Hesaba Geç
+document.getElementById('btnLinkGoogle').addEventListener('click', () => {
+  playerProfile = { uid: '', idToken: '', refreshToken: '', email: '', username: '', usernameKey: '', maxLevel: 1 };
+  best = 0;
+  try { localStorage.setItem('yorunge_best', 0); } catch (e) {}
+  refreshRecordUI();
+  saveProfileLocal();
+  updateProfileBarUI();
+  profilePanel.style.display = 'none';
+  openProfileModal(true, 'login');
+  fetchLeaderboard(false);
+});
+
+document.querySelectorAll('[data-legal]').forEach(b => {
+    b.addEventListener('click', () => {
+      const isPrivacy = b.dataset.legal === 'privacy';
+      document.getElementById('legalTitle').textContent = isPrivacy ? 'Gizlilik Politikası' : 'Topluluk Kuralları';
+      document.getElementById('legalPrivacy').style.display = isPrivacy ? 'block' : 'none';
+      document.getElementById('legalRules').style.display = isPrivacy ? 'none' : 'block';
+      legalModal.style.display = 'flex';
+      legalModal.querySelector('.sheet').scrollTop = 0;
+    });
+  });
+  document.querySelectorAll('[data-close]').forEach(b => {
+    b.addEventListener('click', () => {
+      document.getElementById(b.dataset.close).style.display = 'none';
+    });
+  });
+  [profilePanel, settingsPanel, legalModal, leaderboardModal].forEach(ov => {
+    ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
+  });
+
+  // Sağ üst ayarlar & oyun içi duraklatma (Pause)
+  const swSound = document.getElementById('swSound');
+  const swVibe = document.getElementById('swVibe');
+  const swPauseSound = document.getElementById('swPauseSound');
+  const swPauseVibe = document.getElementById('swPauseVibe');
+  const thDark = document.getElementById('thDark');
+  const thLight = document.getElementById('thLight');
+
+  function refreshSettingsUI() {
+    swSound.classList.toggle('on', !!settings.sound);
+    swVibe.classList.toggle('on', !!settings.vibe);
+    if (swPauseSound) swPauseSound.classList.toggle('on', !!settings.sound);
+    if (swPauseVibe) swPauseVibe.classList.toggle('on', !!settings.vibe);
+    thDark.classList.toggle('active', settings.theme !== 'light');
+    thLight.classList.toggle('active', settings.theme === 'light');
+  }
+  document.getElementById('btnSettings').addEventListener('click', () => {
+    refreshSettingsUI();
+    settingsPanel.style.display = 'flex';
+  });
+  function toggleSoundSetting() { settings.sound = !settings.sound; saveSettings(); refreshSettingsUI(); }
+  function toggleVibeSetting() { settings.vibe = !settings.vibe; saveSettings(); refreshSettingsUI(); if (settings.vibe) vibrate([60]); }
+  swSound.addEventListener('click', toggleSoundSetting);
+  swVibe.addEventListener('click', toggleVibeSetting);
+  swPauseSound.addEventListener('click', toggleSoundSetting);
+  swPauseVibe.addEventListener('click', toggleVibeSetting);
+  thDark.addEventListener('click', () => { settings.theme = 'dark'; saveSettings(); applyTheme(); refreshSettingsUI(); });
+  thLight.addEventListener('click', () => { settings.theme = 'light'; saveSettings(); applyTheme(); refreshSettingsUI(); });
+
+  btnPause.addEventListener('click', () => {
+    if (state !== 'play') return;
+    initAudio(); playSound('click');
+    state = 'paused';
+    refreshSettingsUI();
+    pauseModal.style.display = 'flex';
+  });
+  document.getElementById('btnResume').addEventListener('click', () => {
+    if (state !== 'paused') return;
+    pauseModal.style.display = 'none';
+    state = 'countdown';
+    let step = 3;
+    countdownNum.textContent = String(step);
+    countdownOverlay.style.display = 'flex';
+    playSound('click');
+    if (countdownTimer) clearInterval(countdownTimer);
+    countdownTimer = setInterval(() => {
+      step--;
+      if (step > 0) {
+        countdownNum.textContent = String(step);
+        playSound('click');
+      } else {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+        countdownOverlay.style.display = 'none';
+        lt = performance.now();
+        state = 'play';
+      }
+    }, 850);
+  });
+  document.getElementById('btnPauseMenu').addEventListener('click', () => {
+    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    countdownOverlay.style.display = 'none';
+    pauseModal.style.display = 'none';
+    hud.hidden = true;
+    btnPause.hidden = true;
+    state = 'menu';
+    modal.style.display = 'flex';
+    fetchLeaderboard(false);
+  });
+
+  document.addEventListener('click', e => {
+    if (e.target.closest('.modal-overlay button')) { initAudio(); playSound('click'); }
+  }, true);
+  btnCloseProfile.addEventListener('click', () => { profileModal.style.display = 'none'; });
+
 btnSaveProfile.addEventListener('click', async () => {
   const emailVal = inpEmail.value.trim().toLowerCase();
   const unameVal = inpUsername.value.trim();
@@ -1100,7 +1603,7 @@ btnSaveProfile.addEventListener('click', async () => {
   }
 });
 
-async function syncScoreToCloud(bestVal, maxLvl) {
+  async function syncScoreToCloud(bestVal, maxLvl) {
     if (!playerProfile.uid || !playerProfile.username) return;
     try {
       const token = await ensureValidToken();
