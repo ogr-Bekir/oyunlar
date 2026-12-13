@@ -834,39 +834,6 @@
     </div>
   </div>
 
-  <!-- İkinci Şans (Ödüllü Reklam) Paneli — Her oyunda sadece 1 kez çıkar -->
-  <div id="reviveModal" class="modal-overlay" style="display:none; z-index:59;">
-    <div class="sheet" style="max-width:320px; text-align:center;">
-      <div class="sheet-head" style="justify-content:center; margin-bottom:8px;">
-        <h2>İkinci Şans</h2>
-      </div>
-      <p id="reviveDesc" class="hint-small" style="margin-bottom:12px;"></p>
-      <div style="background:var(--ui-panel-2); border:1px solid var(--ui-line); border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:12.5px; color:var(--ui-text);">
-        Kısa bir reklam izleyerek kaldığın <b>bölümden ve puandan</b> devam edebilirsin.
-        <div style="font-size:11px; color:var(--ui-muted); margin-top:4px;">Her oyunda yalnızca 1 kez kullanılabilir</div>
-      </div>
-      <div id="reviveStatus" class="auth-status" style="color:var(--ui-muted);"></div>
-      <button id="btnWatchAd" type="button" class="btn-action">▶ REKLAM İZLE VE DEVAM ET</button>
-      <button id="btnSkipRevive" type="button" class="btn-ghost">Hayır, Oyunu Bitir</button>
-    </div>
-  </div>
-
-  <!-- Web Ortamı İçin Ödüllü Reklam Önizleme Katmanı (Android APK/AAB'de gerçek AdMob SDK kullanılır) -->
-  <div id="webAdModal" class="modal-overlay" style="display:none; z-index:80; background:rgba(5,7,14,0.94);">
-    <div class="sheet" style="max-width:320px; text-align:center;">
-      <div class="sheet-head" style="margin-bottom:10px;">
-        <h2 style="font-size:14px; color:var(--ui-muted);">Ödüllü Reklam (Web Önizleme)</h2>
-        <button id="btnCloseWebAd" type="button" class="x-btn" aria-label="Kapat">✕</button>
-      </div>
-      <div style="background:var(--ui-panel-2); border:1px solid var(--ui-line); border-radius:14px; padding:24px 16px; margin-bottom:14px;">
-        <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--ui-muted); margin-bottom:8px;">Google AdMob · Rewarded</div>
-        <div id="webAdCountdown" style="font-size:44px; font-weight:800; color:var(--ui-accent); font-variant-numeric:tabular-nums;">5</div>
-        <div id="webAdSub" style="font-size:12px; color:var(--ui-muted); margin-top:8px;">Ödül için reklamın bitmesini bekleyin...</div>
-      </div>
-      <button id="btnClaimWebAd" type="button" class="btn-action" disabled>BEKLEYİN...</button>
-    </div>
-  </div>
-
   <!-- Seviye Başarı Banner'ı -->
   <div id="levelBanner">
     <h2 id="bannerTitle">PARK EDİLDİ! ✓</h2>
@@ -1028,15 +995,12 @@
         <ul>
           <li>Seçtiğin kullanıcı adı</li>
           <li>Oyun skorun ve ulaştığın bölüm</li>
-          <li>Bağladığın Google hesabının e-posta adresi (yalnızca kimlik eşleştirmek için, şifrelenmiş bir kimliğe dönüştürülerek)</li>
-          <li>Google AdMob aracılığıyla gösterilen isteğe bağlı ödüllü reklamlar için cihaz reklam kimliği (Advertising ID) ve temel reklam etkileşim verileri</li>
+          <li>Bağladığın Google hesabının e-posta adresi</li>
         </ul>
         <h3>Nasıl kullanıyoruz</h3>
-        <p>Profil verilerin yalnızca global sıralamayı göstermek ve hesabını farklı cihazlarda geri yüklemek için kullanılır. E-posta adresin diğer oyunculara gösterilmez; sıralamada yalnızca kullanıcı adın ve skorun görünür.</p>
-        <h3>Reklamlar (Google AdMob)</h3>
-        <p>Oyunda yalnızca oyuncunun kendi isteğiyle (ikinci şans için) açabileceği ödüllü reklamlar Google AdMob üzerinden sunulur. Google'ın reklam verilerini nasıl işlediğini Google Gizlilik Politikası üzerinden inceleyebilir ve cihaz ayarlarından reklam kişiselleştirmesini yönetebilirsin.</p>
+        <p>Bu bilgiler yalnızca global sıralamayı göstermek ve profilini farklı cihazlarda geri yüklemek için kullanılır. E-posta adresin diğer oyunculara gösterilmez; sıralamada yalnızca kullanıcı adın ve skorun görünür.</p>
         <h3>Saklama ve paylaşım</h3>
-        <p>Oyun verileri Google Firebase altyapısında saklanır. Kişisel bilgilerin satılmaz. Oyunda uygulama içi satın alma yoktur.</p>
+        <p>Veriler Google Firebase altyapısında saklanır. Üçüncü taraflarla satılmaz veya reklam amacıyla paylaşılmaz. Oyunda reklam ve uygulama içi satın alma yoktur.</p>
         <h3>Cihazdaki veriler</h3>
         <p>Rekorun, ayarların (ses, titreşim, tema) ve profil bilgin cihazında yerel olarak saklanır.</p>
         <h3>Verilerini silme</h3>
@@ -1412,49 +1376,7 @@ function spawnRocket() {
   };
 }
 
-// Ödüllü Reklam (Google AdMob) — Her yeni oyunda yalnızca 1 kez devam hakkı
-const ADMOB_APP_ID = 'ca-app-pub-5377110235834667~9093651026';
-const ADMOB_REWARDED_ID = 'ca-app-pub-5377110235834667/4780815588';
-let reviveUsed = false;
-let pendingGameOverReason = '';
-let webAdTimer = null;
-let webAdReadyToClaim = false;
-
-const reviveModal = document.getElementById('reviveModal');
-const reviveDesc = document.getElementById('reviveDesc');
-const reviveStatus = document.getElementById('reviveStatus');
-const btnWatchAd = document.getElementById('btnWatchAd');
-const btnSkipRevive = document.getElementById('btnSkipRevive');
-const webAdModal = document.getElementById('webAdModal');
-const webAdCountdown = document.getElementById('webAdCountdown');
-const webAdSub = document.getElementById('webAdSub');
-const btnClaimWebAd = document.getElementById('btnClaimWebAd');
-const btnCloseWebAd = document.getElementById('btnCloseWebAd');
-
-function startCountdownToPlay() {
-  state = 'countdown';
-  let step = 3;
-  countdownNum.textContent = String(step);
-  countdownOverlay.style.display = 'flex';
-  playSound('click');
-
-  if (countdownTimer) clearInterval(countdownTimer);
-  countdownTimer = setInterval(() => {
-    step--;
-    if (step > 0) {
-      countdownNum.textContent = String(step);
-      playSound('click');
-    } else {
-      clearInterval(countdownTimer);
-      countdownTimer = null;
-      countdownOverlay.style.display = 'none';
-      lastTime = performance.now();
-      state = 'play';
-    }
-  }, 850);
-}
-
-// Oyunu başlat (Her yeni oyunda reklamla devam hakkı 1 olarak sıfırlanır)
+// Oyunu başlat
 function startGame() {
   if (!playerProfile.username) {
     openProfileModal(true);
@@ -1469,13 +1391,9 @@ function startGame() {
     countdownTimer = null;
   }
   countdownOverlay.style.display = 'none';
-  reviveModal.style.display = 'none';
-  webAdModal.style.display = 'none';
   initAudio();
   score = 0;
   level = 1;
-  reviveUsed = false;
-  pendingGameOverReason = '';
   particles = [];
   inputLeft = false;
   inputRight = false;
@@ -1485,137 +1403,9 @@ function startGame() {
   modal.style.display = 'none';
   levelBanner.classList.remove('show');
   setupLevel(1, true);
-  if (window.AndroidAdMob && typeof window.AndroidAdMob.preloadRewarded === 'function') {
-    window.AndroidAdMob.preloadRewarded();
-  }
 }
 
 btnStart.addEventListener('click', startGame);
-
-function finalizeGameOver(reason) {
-  reviveModal.style.display = 'none';
-  webAdModal.style.display = 'none';
-  state = 'over';
-  resultBox.innerHTML = `${escapeHtml(reason || pendingGameOverReason)}<br>Bölüm <b>${level}</b> · Puan <b>${score}</b>`;
-  resultBox.style.display = 'block';
-  refreshRecordUI();
-  btnStart.textContent = 'TEKRAR';
-  modal.style.display = 'flex';
-  fetchLeaderboard(false);
-}
-
-function continueAfterReward() {
-  reviveUsed = true;
-  reviveModal.style.display = 'none';
-  webAdModal.style.display = 'none';
-  particles = [];
-  inputLeft = false;
-  inputRight = false;
-  isMouseDown = false;
-  updateInputHints();
-  elLevel.textContent = level;
-  elScore.textContent = score;
-  setupLevel(level, true);
-  startCountdownToPlay();
-}
-
-// Android Native Google AdMob Rewarded Callback
-window.onAdMobRewardState = function(isReady) {
-  if (state === 'revive' && isReady && !btnWatchAd.disabled) {
-    reviveStatus.textContent = '';
-  }
-};
-
-window.onAdMobRewardResult = function(earned, reason) {
-  btnWatchAd.disabled = false;
-  btnWatchAd.textContent = '▶ REKLAM İZLE VE DEVAM ET';
-  btnSkipRevive.disabled = false;
-
-  if (state !== 'revive') return;
-
-  if (earned) {
-    continueAfterReward();
-  } else if (reason === 'dismissed') {
-    reviveStatus.style.color = '#c4796c';
-    reviveStatus.textContent = 'Ödül için reklamı sonuna kadar izlemelisin.';
-  } else {
-    reviveStatus.style.color = '#c4796c';
-    reviveStatus.textContent = 'Reklam şu an yüklenemedi. Tekrar dene veya oyunu bitir.';
-  }
-};
-
-// Web Tarayıcı İçin Ödüllü Reklam Önizleme Akışı
-function openWebRewardedAd() {
-  if (webAdTimer) { clearInterval(webAdTimer); webAdTimer = null; }
-  webAdReadyToClaim = false;
-  let sec = 5;
-  webAdCountdown.textContent = String(sec);
-  webAdSub.textContent = 'Ödül için reklamın bitmesini bekleyin...';
-  btnClaimWebAd.disabled = true;
-  btnClaimWebAd.textContent = `BEKLEYİN (${sec})`;
-  webAdModal.style.display = 'flex';
-
-  webAdTimer = setInterval(() => {
-    sec--;
-    if (sec > 0) {
-      webAdCountdown.textContent = String(sec);
-      btnClaimWebAd.textContent = `BEKLEYİN (${sec})`;
-    } else {
-      clearInterval(webAdTimer);
-      webAdTimer = null;
-      webAdReadyToClaim = true;
-      webAdCountdown.textContent = '✓';
-      webAdSub.textContent = 'Ödül kazanıldı! Kaldığın yerden devam edebilirsin.';
-      btnClaimWebAd.disabled = false;
-      btnClaimWebAd.textContent = 'KALDIĞIN YERDEN DEVAM ET';
-    }
-  }, 1000);
-}
-
-btnClaimWebAd.addEventListener('click', () => {
-  if (!webAdReadyToClaim) return;
-  webAdModal.style.display = 'none';
-  btnWatchAd.disabled = false;
-  btnWatchAd.textContent = '▶ REKLAM İZLE VE DEVAM ET';
-  btnSkipRevive.disabled = false;
-  continueAfterReward();
-});
-
-btnCloseWebAd.addEventListener('click', () => {
-  if (webAdTimer) { clearInterval(webAdTimer); webAdTimer = null; }
-  webAdModal.style.display = 'none';
-  btnWatchAd.disabled = false;
-  btnWatchAd.textContent = '▶ REKLAM İZLE VE DEVAM ET';
-  btnSkipRevive.disabled = false;
-  if (webAdReadyToClaim) {
-    continueAfterReward();
-  } else {
-    reviveStatus.style.color = '#c4796c';
-    reviveStatus.textContent = 'Ödül için reklamı sonuna kadar izlemelisin.';
-  }
-});
-
-btnWatchAd.addEventListener('click', () => {
-  if (state !== 'revive' || reviveUsed) return;
-  btnWatchAd.disabled = true;
-  btnSkipRevive.disabled = true;
-  reviveStatus.style.color = 'var(--ui-muted)';
-
-  if (window.AndroidAdMob && typeof window.AndroidAdMob.showRewarded === 'function') {
-    btnWatchAd.textContent = 'REKLAM AÇILIYOR...';
-    reviveStatus.textContent = 'Google AdMob ödüllü reklamı yükleniyor...';
-    window.AndroidAdMob.showRewarded();
-  } else {
-    btnWatchAd.textContent = 'REKLAM OYNATILIYOR...';
-    reviveStatus.textContent = '';
-    openWebRewardedAd();
-  }
-});
-
-btnSkipRevive.addEventListener('click', () => {
-  if (state !== 'revive') return;
-  finalizeGameOver(pendingGameOverReason);
-});
 
 // Oyun bitti
 function gameOver(reason) {
@@ -1624,7 +1414,6 @@ function gameOver(reason) {
     spawnTimeout = null;
   }
   state = 'over';
-  pendingGameOverReason = reason;
   inputLeft = false;
   inputRight = false;
   isMouseDown = false;
@@ -1649,22 +1438,12 @@ function gameOver(reason) {
   vibrate([280]);
 
   setTimeout(() => {
-    // 1. ölümde (henüz devam hakkı kullanılmadıysa) ödüllü reklam ile ikinci şans sun
-    if (!reviveUsed) {
-      state = 'revive';
-      reviveDesc.innerHTML = `${escapeHtml(reason)}<br>Bölüm <b>${level}</b> · Puan <b>${score}</b>`;
-      reviveStatus.textContent = '';
-      btnWatchAd.disabled = false;
-      btnWatchAd.textContent = '▶ REKLAM İZLE VE DEVAM ET';
-      btnSkipRevive.disabled = false;
-      reviveModal.style.display = 'flex';
-      if (window.AndroidAdMob && typeof window.AndroidAdMob.preloadRewarded === 'function') {
-        window.AndroidAdMob.preloadRewarded();
-      }
-    } else {
-      // 2. ölümde kesinlikle reklam yok — doğrudan sıfırdan başla ekranına dön
-      finalizeGameOver(reason);
-    }
+    resultBox.innerHTML = `${escapeHtml(reason)}<br>Bölüm <b>${level}</b> · Puan <b>${score}</b>`;
+    resultBox.style.display = 'block';
+    refreshRecordUI();
+    btnStart.textContent = 'TEKRAR';
+    modal.style.display = 'flex';
+    fetchLeaderboard(false);
   }, 900);
 }
 
@@ -2281,8 +2060,8 @@ function draw() {
 
 // --- GLOBAL SIRALAMA VE GOOGLE / PLAY PROFİL SİSTEMİ (FIREBASE CLOUD) ---
 const FB_API_KEY = 'AIzaSyAwsTd8bBcyCw-GpC1dT0lfEZDM45LUYAY';
-const FB_DB_URL = 'https://ilk-deneme-307a9-default-rtdb.europe-west1.firebasedatabase.app';
-const PROFILE_STORAGE_KEY = 'roketi_indir_pilot_profile_v2';
+const FB_DB_URL = 'https://ilk-deneme-307a9-default-rtdb.europe-west1.firebasedatabase.app/games/roket';
+const PROFILE_STORAGE_KEY = 'profile_roket_v3';
 
 const leaderboardModal = document.getElementById('leaderboardModal');
 const profileModal = document.getElementById('profileModal');
@@ -2363,7 +2142,7 @@ function deriveAuthEmail(email) {
     h2 = Math.imul(h2 ^ ch, 2166136261);
   }
   const hex = (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
-  return `pilot_${hex}@roketiindir.app`;
+  return `pilot_roket_${hex}@roketiindir.app`;
 }
 
 function deriveAccountSecret(email) {
@@ -2564,7 +2343,7 @@ async function registerNewAccount(email, newUsername) {
   const claimRes = await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(uKey)}.json?auth=${encodeURIComponent(token)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ uid, updatedAt: Date.now() })
+    body: JSON.stringify({ uid, username: unameVal, email: cleanEmail, updatedAt: Date.now() })
   });
   if (!claimRes.ok) {
     throw new Error('Bu kullanıcı adı şu an kullanılamıyor, başka bir ad deneyin.');
@@ -2574,7 +2353,7 @@ async function registerNewAccount(email, newUsername) {
   await fetch(`${FB_DB_URL}/users/${encodeURIComponent(uid)}.json?auth=${encodeURIComponent(token)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: unameVal, usernameKey: uKey, updatedAt: Date.now() })
+    body: JSON.stringify({ username: unameVal, usernameKey: uKey, email: cleanEmail, updatedAt: Date.now() })
   });
 
   // Yeni hesap olduğu için önceki hesabın cihazdaki rekorunu sıfırla
@@ -2745,7 +2524,7 @@ document.getElementById('btnConfirmRename').addEventListener('click', async () =
     const claimRes = await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(newUKey)}.json?auth=${encodeURIComponent(token)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uid: playerProfile.uid, updatedAt: Date.now() })
+      body: JSON.stringify({ uid: playerProfile.uid, username: newUname, email: playerProfile.email || '', updatedAt: Date.now() })
     });
     if (!claimRes.ok) throw new Error('Kullanıcı adı güncellenemedi.');
 
@@ -2758,11 +2537,11 @@ document.getElementById('btnConfirmRename').addEventListener('click', async () =
     await fetch(`${FB_DB_URL}/users/${encodeURIComponent(playerProfile.uid)}.json?auth=${encodeURIComponent(token)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: newUname, usernameKey: newUKey, updatedAt: Date.now() })
+      body: JSON.stringify({ username: newUname, usernameKey: newUKey, email: playerProfile.email || '', updatedAt: Date.now() })
     });
 
     // Tüm oyunların skor tablolarında da yeni kullanıcı adını güncelle
-    for (const node of ['scores', 'scores_ayna', 'scores_halka', 'scores_yorunge']) {
+    for (const node of ['scores']) {
       try {
         const sRes = await fetch(`${FB_DB_URL}/${node}/${encodeURIComponent(playerProfile.uid)}.json`);
         if (sRes.ok) {
@@ -2771,7 +2550,7 @@ document.getElementById('btnConfirmRename').addEventListener('click', async () =
             await fetch(`${FB_DB_URL}/${node}/${encodeURIComponent(playerProfile.uid)}.json?auth=${encodeURIComponent(token)}`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ username: newUname, score: sData.score, level: sData.level || 1, updatedAt: Date.now() })
+              body: JSON.stringify({ username: newUname, email: playerProfile.email || '', score: sData.score, level: sData.level || 1, updatedAt: Date.now() })
             });
           }
         }
@@ -3025,6 +2804,7 @@ async function syncScoreToCloud(bestVal, maxLvl) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: playerProfile.username,
+        email: playerProfile.email || '',
         score: finalScore,
         level: finalLevel,
         updatedAt: Date.now()

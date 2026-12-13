@@ -957,9 +957,9 @@
 
   // --- GLOBAL SIRALAMA VE PROFİL SİSTEMİ (FIREBASE CLOUD) ---
   const FB_API_KEY = 'AIzaSyAwsTd8bBcyCw-GpC1dT0lfEZDM45LUYAY';
-  const FB_DB_URL = 'https://ilk-deneme-307a9-default-rtdb.europe-west1.firebasedatabase.app';
-  const SCORES_NODE = 'scores_yorunge';
-  const PROFILE_STORAGE_KEY = 'roketi_indir_pilot_profile_v2';
+  const FB_DB_URL = 'https://ilk-deneme-307a9-default-rtdb.europe-west1.firebasedatabase.app/games/yorunge';
+  const SCORES_NODE = 'scores';
+  const PROFILE_STORAGE_KEY = 'profile_yorunge_v3';
 
   const leaderboardModal = document.getElementById('leaderboardModal');
   const profileModal = document.getElementById('profileModal');
@@ -1019,7 +1019,7 @@
       h1 = Math.imul(h1 ^ ch, 16777619);
       h2 = Math.imul(h2 ^ ch, 2166136261);
     }
-    return `pilot_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}@roketiindir.app`;
+    return `pilot_yorunge_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}@yorungedekal.app`;
   }
   function deriveAccountSecret(email) {
     const clean = String(email || '').trim().toLowerCase();
@@ -1216,7 +1216,7 @@ async function registerNewAccount(email, newUsername) {
   const claimRes = await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(uKey)}.json?auth=${encodeURIComponent(token)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ uid, updatedAt: Date.now() })
+    body: JSON.stringify({ uid, username: unameVal, email: cleanEmail, updatedAt: Date.now() })
   });
   if (!claimRes.ok) {
     throw new Error('Bu kullanıcı adı şu an kullanılamıyor, başka bir ad deneyin.');
@@ -1226,7 +1226,7 @@ async function registerNewAccount(email, newUsername) {
   await fetch(`${FB_DB_URL}/users/${encodeURIComponent(uid)}.json?auth=${encodeURIComponent(token)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: unameVal, usernameKey: uKey, updatedAt: Date.now() })
+    body: JSON.stringify({ username: unameVal, usernameKey: uKey, email: cleanEmail, updatedAt: Date.now() })
   });
 
   // Yeni hesap olduğu için önceki hesabın cihazdaki rekorunu sıfırla
@@ -1393,7 +1393,7 @@ document.getElementById('btnConfirmRename').addEventListener('click', async () =
     const claimRes = await fetch(`${FB_DB_URL}/usernames/${encodeURIComponent(newUKey)}.json?auth=${encodeURIComponent(token)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uid: playerProfile.uid, updatedAt: Date.now() })
+      body: JSON.stringify({ uid: playerProfile.uid, username: newUname, email: playerProfile.email || '', updatedAt: Date.now() })
     });
     if (!claimRes.ok) throw new Error('Kullanıcı adı güncellenemedi.');
 
@@ -1406,11 +1406,11 @@ document.getElementById('btnConfirmRename').addEventListener('click', async () =
     await fetch(`${FB_DB_URL}/users/${encodeURIComponent(playerProfile.uid)}.json?auth=${encodeURIComponent(token)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: newUname, usernameKey: newUKey, updatedAt: Date.now() })
+      body: JSON.stringify({ username: newUname, usernameKey: newUKey, email: playerProfile.email || '', updatedAt: Date.now() })
     });
 
     // Tüm oyunların skor tablolarında da yeni kullanıcı adını güncelle
-    for (const node of ['scores', 'scores_ayna', 'scores_halka', 'scores_yorunge']) {
+    for (const node of ['scores']) {
       try {
         const sRes = await fetch(`${FB_DB_URL}/${node}/${encodeURIComponent(playerProfile.uid)}.json`);
         if (sRes.ok) {
@@ -1419,7 +1419,7 @@ document.getElementById('btnConfirmRename').addEventListener('click', async () =
             await fetch(`${FB_DB_URL}/${node}/${encodeURIComponent(playerProfile.uid)}.json?auth=${encodeURIComponent(token)}`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ username: newUname, score: sData.score, level: sData.level || 1, updatedAt: Date.now() })
+              body: JSON.stringify({ username: newUname, email: playerProfile.email || '', score: sData.score, level: sData.level || 1, updatedAt: Date.now() })
             });
           }
         }
@@ -1626,7 +1626,7 @@ btnSaveProfile.addEventListener('click', async () => {
       } catch (e) {}
       await fetch(`${FB_DB_URL}/${SCORES_NODE}/${encodeURIComponent(playerProfile.uid)}.json?auth=${encodeURIComponent(token)}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: playerProfile.username, score: finalScore, level: finalLevel, updatedAt: Date.now() })
+        body: JSON.stringify({ username: playerProfile.username, email: playerProfile.email || '', score: finalScore, level: finalLevel, updatedAt: Date.now() })
       });
     } catch (e) {}
   }
