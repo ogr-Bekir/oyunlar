@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hesap ve Veri Silme Talebi / Account Deletion</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#121826; --border:#232c3d; --text:#eef2f7; --muted:#9aa6ba; --accent:#5ea2ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.65; padding:24px 16px 64px; }
+    .wrap { max-width:780px; margin:0 auto; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:32px 28px; }
+    h1 { margin:0 0 8px; font-size:26px; letter-spacing:-0.01em; }
+    .meta { color:var(--muted); font-size:14px; margin-bottom:24px; padding-bottom:16px; border-bottom:1px solid var(--border); }
+    h2 { font-size:18px; margin:24px 0 8px; color:#ffffff; }
+    p, li { color:#d7dfec; font-size:15px; }
+    ul { padding-left:20px; }
+    li { margin-bottom:6px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .box { background:#0e1420; border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin:14px 0; }
+    .lang-sep { margin-top:36px; padding-top:24px; border-top:1px dashed var(--border); }
+    .badge { display:inline-block; background:#1c273a; color:#9ec5ff; font-size:12px; padding:3px 9px; border-radius:999px; margin-right:6px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Hesap ve Veri Silme Talebi</h1>
+    <div class="meta">
+      <span class="badge">Roketi İndir</span>
+      <span class="badge">Ayna</span>
+      <span class="badge">Meteordan Kaç</span>
+      <span class="badge">Yörünge'de Kal</span>
+      <span class="badge">Son Güncelleme: 15 Aralık 2026</span>
+    </div>
+
+    <p>Aşağıdaki oyunlarımızdan herhangi birinde oluşturduğunuz hesabın ve ilişkili tüm verilerin kalıcı olarak silinmesini talep edebilirsiniz:</p>
+    <ul>
+      <li><strong>Roketi İndir</strong> (<code>com.rocket_parking</code>)</li>
+      <li><strong>Ayna</strong> (<code>com.geminiworld.ayna</code>)</li>
+      <li><strong>Meteordan Kaç</strong> (<code>com.geminiworld.meteordankac</code>)</li>
+      <li><strong>Yörünge'de Kal</strong> (<code>com.geminiworld.yorungedekal</code>)</li>
+    </ul>
+
+    <h2>Hesabınızı Nasıl Sildirebilirsiniz?</h2>
+    <div class="box">
+      Hesabınızı kaydettiğiniz e-posta adresinden <a href="mailto:=Hesap%20Silme%20Talebi">aydingunbekir@gmail.com</a> adresine aşağıdaki bilgileri içeren bir e-posta gönderin:
+      <ul>
+        <li><strong>Konu:</strong> Hesap Silme Talebi</li>
+        <li><strong>Oyun Adı:</strong> (Roketi İndir / Ayna / Meteordan Kaç / Yörünge'de Kal)</li>
+        <li><strong>Kayıtlı Kullanıcı Adınız ve E-posta Adresiniz</strong></li>
+      </ul>
+    </div>
+
+    <h2>Hangi Veriler Silinir?</h2>
+    <ul>
+      <li>Firebase Authentication üzerindeki hesap ve e-posta kaydınız</li>
+      <li>Veri tabanındaki kullanıcı profiliniz (<code>users</code>) ve kullanıcı adı rezervasyonunuz (<code>usernames</code>)</li>
+      <li>Global liderlik tablosundaki tüm skor kayıtlarınız (<code>scores</code>)</li>
+    </ul>
+    <p><strong>Saklama Süresi:</strong> Silme talebiniz doğrulandıktan sonra tüm verileriniz en geç <strong>7 iş günü</strong> içinde kalıcı olarak silinir; silme sonrasında hiçbir kişisel veri yedekte veya arşivde tutulmaz.</p>
+
+    <section class="lang-sep" lang="en">
+      <h1>Account &amp; Data Deletion Request (English)</h1>
+      <p>To permanently delete your account and all associated data from <strong>Roketi Indir</strong> (<code>com.rocket_parking</code>), <strong>Ayna</strong> (<code>com.geminiworld.ayna</code>), <strong>Meteordan Kac</strong> (<code>com.geminiworld.meteordankac</code>), or <strong>Yorungede Kal</strong> (<code>com.geminiworld.yorungedekal</code>), please send an email from your registered address to <a href="mailto:=Account%20Deletion%20Request">aydingunbekir@gmail.com</a> with the subject <strong>Account Deletion Request</strong>, stating the game name and your username.</p>
+      <p><strong>Deleted Data:</strong> Your Firebase Authentication account, email address, username reservation, user profile, and all leaderboard scores are permanently deleted within <strong>7 business days</strong>. No personal data is retained after deletion.</p>
+    </section>
+  </main>
+</body>
+</html>
