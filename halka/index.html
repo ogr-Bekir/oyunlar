@@ -807,7 +807,7 @@
       try { localStorage.setItem('yorunge-best', best); } catch (e) {}
     }
     refreshRecordUI();
-    syncScoreToCloud(best, 1);
+    syncScoreToCloud(best, 1).then(() => fetchLeaderboard(false));
 
     setTimeout(() => {
       hud.hidden = true;
@@ -890,7 +890,7 @@
           best = score;
           try { localStorage.setItem('yorunge-best', best); } catch (e) {}
           refreshRecordUI();
-          syncScoreToCloud(best, 1);
+          syncScoreToCloud(best, 1).then(() => fetchLeaderboard(false));
         }
         burst(s.x, s.y, '#ffd166', 10);
       }
@@ -1049,7 +1049,7 @@
       try {
         const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_API_KEY}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-form-urlencoded' },
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(playerProfile.refreshToken)}`
         });
         if (res.ok) {
@@ -1057,6 +1057,23 @@
           playerProfile.idToken = data.id_token;
           playerProfile.refreshToken = data.refresh_token;
           playerProfile.uid = data.user_id;
+          saveProfileLocal();
+          return playerProfile.idToken;
+        }
+      } catch (e) {}
+    }
+    if (playerProfile.email) {
+      try {
+        const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: deriveAuthEmail(playerProfile.email), password: deriveAccountSecret(playerProfile.email), returnSecureToken: true })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          playerProfile.idToken = data.idToken;
+          playerProfile.refreshToken = data.refreshToken;
+          playerProfile.uid = data.localId;
           saveProfileLocal();
           return playerProfile.idToken;
         }

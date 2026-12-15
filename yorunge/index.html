@@ -842,7 +842,7 @@
             best = score;
             try { localStorage.setItem('yorunge_best', best); } catch (e) {}
             refreshRecordUI();
-            syncScoreToCloud(best, 1);
+            syncScoreToCloud(best, 1).then(() => fetchLeaderboard(false));
           }
           popups.push({ x: player.x, y: player.y, t: perfect ? '✦ PERFECT +2' : '+1', life: 1, h: p.hue });
           burst(player.x, player.y, perfect ? 26 : 12, p.hue); shake = perfect ? 8 : 3;
@@ -873,7 +873,7 @@
       try { localStorage.setItem('yorunge_best', best); } catch (e) {}
     }
     refreshRecordUI();
-    syncScoreToCloud(best, 1);
+    syncScoreToCloud(best, 1).then(() => fetchLeaderboard(false));
     clearTimeout(overTimer);
     overTimer = setTimeout(() => {
       hud.hidden = true;
@@ -1046,6 +1046,23 @@
           playerProfile.idToken = data.id_token;
           playerProfile.refreshToken = data.refresh_token;
           playerProfile.uid = data.user_id;
+          saveProfileLocal();
+          return playerProfile.idToken;
+        }
+      } catch (e) {}
+    }
+    if (playerProfile.email) {
+      try {
+        const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: deriveAuthEmail(playerProfile.email), password: deriveAccountSecret(playerProfile.email), returnSecureToken: true })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          playerProfile.idToken = data.idToken;
+          playerProfile.refreshToken = data.refreshToken;
+          playerProfile.uid = data.localId;
           saveProfileLocal();
           return playerProfile.idToken;
         }

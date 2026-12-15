@@ -1433,7 +1433,7 @@ function gameOver(reason) {
     playerProfile.maxLevel = level;
     saveProfileLocal();
   }
-  syncScoreToCloud(bestScore, Math.max(level, playerProfile.maxLevel || 1));
+  syncScoreToCloud(bestScore, Math.max(level, playerProfile.maxLevel || 1)).then(() => fetchLeaderboard(false));
 
   vibrate([280]);
 
@@ -2171,6 +2171,23 @@ async function ensureValidToken() {
         playerProfile.idToken = data.id_token;
         playerProfile.refreshToken = data.refresh_token;
         playerProfile.uid = data.user_id;
+        saveProfileLocal();
+        return playerProfile.idToken;
+      }
+    } catch (e) {}
+  }
+  if (playerProfile.email) {
+    try {
+      const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: deriveAuthEmail(playerProfile.email), password: deriveAccountSecret(playerProfile.email), returnSecureToken: true })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        playerProfile.idToken = data.idToken;
+        playerProfile.refreshToken = data.refreshToken;
+        playerProfile.uid = data.localId;
         saveProfileLocal();
         return playerProfile.idToken;
       }
